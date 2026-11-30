@@ -10,6 +10,9 @@
   NODE_VERSION = "22"
   # Ensure pnpm is used (Netlify detects pnpm-lock.yaml, this is a safety net).
   PNPM_VERSION = "9"
+  # AUTH_URL is the public site URL (not a secret). Netlify's secrets scanner
+  # flags its value in README/docs; skip scanning it (safe — it's public).
+  SECRETS_SCAN_OMIT_KEYS = "AUTH_URL"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
