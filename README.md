@@ -5,7 +5,7 @@
 >
 > **Portfolio Project #1 — Juwantara Digital Studio (JDS).**
 
-**Status:** 🚧 Milestones **M0 (Scaffold)**, **M1 (Auth & Tenancy)**, **M2 (Operational Core)**, **M3 (Billing & Subscription)** complete. Features build up in subsequent milestones (see `docs/06-roadmap-qa.md`).
+**Status:** 🚧 Milestones **M0 (Scaffold)**, **M1 (Auth & Tenancy)**, **M2 (Operational Core)**, **M3 (Billing & Subscription)**, **M4 (Dashboard Analytics & Audit)** complete. Features build up in subsequent milestones (see `docs/06-roadmap-qa.md`).
 
 ---
 

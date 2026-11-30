@@ -143,3 +143,30 @@
 
 ### Berikutnya
 - **M4 — Dashboard Analitik & Audit Log:** KPI + grafik dari data nyata, audit log + filter.
+
+---
+
+## M4 — Dashboard Analitik & Audit Log ✅ (selesai)
+
+**Tanggal:** 2026.
+
+### Yang dibangun
+- **Analytics service (`src/lib/services/analytics.ts`):** KPI (appointment hari ini/bulan ini, completed, no-show rate 30 hari, pasien baru, revenue bulan ini, staf & layanan aktif), **trend appointment 14 hari** (zero-filled), **distribusi status 30 hari**, **trend revenue 6 bulan**, **top dokter**. Agregasi via SQL `date_trunc` dengan timezone Asia/Jakarta.
+- **Dashboard UI:** kartu KPI + 4 grafik **Recharts** (`src/app/(app)/app/dashboard-charts.tsx`): Area (trend), Pie/Donut (status), Bar (revenue), Bar horizontal (dokter tersibuk). Semua data nyata.
+- **Audit service (`src/lib/services/audit.ts`):** `logAudit` (best-effort, tak pernah menggagalkan aksi utama), `listAuditLogs` (filter aktor/aksi/rentang tanggal), `listAuditActors`.
+- **Instrumentasi audit** pada aksi sensitif: `auth.login_failed`, `patient.created/updated/deleted`, `appointment.created`, `appointment.status_changed`, `medical_note.created`, `billing.plan_selected` (+ `invoice.paid` dari webhook, `tenant.created`, `staff.invited/joined` dari M1/M3).
+- **Halaman `/app/audit`:** tabel aktivitas (waktu, aktor, aksi berwarna, entitas, detail, IP) + filter (aktor, awalan aksi, dari/sampai) + item navigasi.
+
+### Verifikasi (lulus)
+- `typecheck` 0 · `lint` 0 · `build` sukses (17 route, termasuk `/app/audit`).
+- `pnpm test` → **73/73** (unit + integration: **analytics 4**, **audit 4**, + billing 6, appointments 6, tenant-isolation 2, dst).
+- **Integration analytics:** KPI tepat (appointmentsToday=2, no-show 0.25, revenue), trend 14 titik, status breakdown, top dokter, revenue trend 6 titik.
+- **Integration audit:** append + filter aksi/aktor + resolusi nama aktor.
+- **Smoke live:** `/app` → 200 dengan KPI + grafik (SVG recharts) + revenue; `/app/audit` → 200 dengan filter; data audit seed (3/tenant) tampil.
+
+### Catatan / pelajaran penting (defense-in-depth)
+- **Ditemukan lewat test:** query analytics awal hanya mengandalkan **RLS**. Karena test berjalan sebagai **owner DB** (bypass RLS), terungkap bahwa query **tanpa filter `tenant_id` eksplisit** bisa bocor lintas tenant bila role bypass RLS (mis. superuser/owner). **Diperbaiki:** semua query agregasi kini memfilter `tenant_id` eksplisit → RLS jadi lapisan **cadangan**, bukan satu-satunya pengaman. Prinsip ini dicatat di `docs/02-architecture.md`.
+- `getDashboardStats` lama (M1) dihapus; digantikan `analytics.getAnalytics`.
+
+### Berikutnya
+- **M5 — Booking Publik & Reminder:** halaman `/book/[slug]`, cron reminder H-1 (idempoten), notifikasi in-app + log.

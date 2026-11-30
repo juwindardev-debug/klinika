@@ -15,6 +15,7 @@ import {
   addNote,
 } from "@/lib/services/appointments";
 import { ServiceError } from "@/lib/services/errors";
+import { logAudit } from "@/lib/services/audit";
 import type { ActionResult } from "./types";
 
 export async function createAppointmentAction(
@@ -32,7 +33,15 @@ export async function createAppointmentAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Input tidak valid." };
 
   try {
-    await createAppointment(session.user.tenantId!, parsed.data, session.user.id);
+    const created = await createAppointment(session.user.tenantId!, parsed.data, session.user.id);
+    await logAudit({
+      tenantId: session.user.tenantId!,
+      actorId: session.user.id,
+      action: "appointment.created",
+      entityType: "appointment",
+      entityId: created.id,
+      metadata: { date: parsed.data.date, time: parsed.data.time },
+    });
     revalidatePath("/app/appointments");
     return { success: "Appointment dibuat." };
   } catch (err) {
@@ -55,6 +64,14 @@ export async function updateAppointmentStatusAction(
 
   try {
     await updateAppointmentStatus(session.user.tenantId!, parsed.data);
+    await logAudit({
+      tenantId: session.user.tenantId!,
+      actorId: session.user.id,
+      action: "appointment.status_changed",
+      entityType: "appointment",
+      entityId: parsed.data.appointmentId,
+      metadata: { status: parsed.data.status },
+    });
     revalidatePath("/app/appointments");
     return { success: "Status diperbarui." };
   } catch (err) {
@@ -98,6 +115,13 @@ export async function addNoteAction(
 
   try {
     await addNote(session.user.tenantId!, parsed.data, session.user.id);
+    await logAudit({
+      tenantId: session.user.tenantId!,
+      actorId: session.user.id,
+      action: "medical_note.created",
+      entityType: "appointment",
+      entityId: parsed.data.appointmentId,
+    });
     revalidatePath("/app/appointments");
     return { success: "Catatan ditambahkan." };
   } catch (err) {

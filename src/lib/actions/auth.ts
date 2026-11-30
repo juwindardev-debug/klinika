@@ -28,6 +28,14 @@ export async function loginAction(
     });
   } catch (error) {
     if (error instanceof AuthError) {
+      // Record failed login attempts (no actor id known).
+      const { logAudit } = await import("@/lib/services/audit");
+      await logAudit({
+        tenantId: null,
+        actorId: null,
+        action: "auth.login_failed",
+        metadata: { email: parsed.data.email },
+      });
       return { error: "Email atau password salah." };
     }
     throw error; // NEXT_REDIRECT must propagate

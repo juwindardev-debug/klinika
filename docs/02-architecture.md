@@ -158,6 +158,14 @@ di data layer). Di produksi, tabel ini akan dibatasi via **role DB khusus + colu
 grants**; `withTenant` tetap dipakai untuk konsistensi. Detail implementasi:
 `src/lib/db/tenant.ts` dan migrasi `drizzle/0002_rls_identity_tables.sql`.
 
+**Prinsip defense-in-depth (WAJIB):** Setiap query data bisnis **harus** memfilter
+`tenant_id` secara eksplisit di app layer, meskipun RLS aktif. RLS adalah **lapisan
+cadangan**, bukan satu-satunya pengaman — karena RLS **di-bypass untuk owner tabel**
+(termasuk saat test berjalan sebagai owner DB, atau bila app keliru memakai role owner).
+Temuan ini muncul saat integration test analytics (M4) berjalan sebagai owner dan
+menampilkan kebocoran lintas tenant sampai filter eksplisit ditambahkan. Aturan:
+`WHERE tenant_id = ctx.tenantId` di semua read model + `withTenant` untuk konteks RLS.
+
 ---
 
 ## 6. Security Design

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
 import { subscribe, payInvoiceMock } from "@/lib/services/billing";
 import { ServiceError } from "@/lib/services/errors";
+import { logAudit } from "@/lib/services/audit";
 import type { ActionResult } from "./types";
 
 export type PlanResult =
@@ -21,6 +22,13 @@ export async function changePlanAction(
   }
   try {
     const res = await subscribe(session.user.tenantId!, planCode);
+    await logAudit({
+      tenantId: session.user.tenantId!,
+      actorId: session.user.id,
+      action: "billing.plan_selected",
+      entityType: "subscription",
+      metadata: { plan: planCode, invoiceId: res.invoiceId ?? null },
+    });
     revalidatePath("/app/billing");
     return res.invoiceId
       ? { success: "Invoice dibuat. Selesaikan pembayaran untuk mengaktifkan paket.", invoiceId: res.invoiceId }

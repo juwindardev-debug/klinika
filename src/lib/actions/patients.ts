@@ -10,6 +10,7 @@ import {
   softDeletePatient,
 } from "@/lib/services/patients";
 import { ServiceError } from "@/lib/services/errors";
+import { logAudit } from "@/lib/services/audit";
 import type { ActionResult } from "./types";
 
 export async function createPatientAction(
@@ -27,7 +28,15 @@ export async function createPatientAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Input tidak valid." };
 
   try {
-    await createPatient(session.user.tenantId!, parsed.data);
+    const created = await createPatient(session.user.tenantId!, parsed.data);
+    await logAudit({
+      tenantId: session.user.tenantId!,
+      actorId: session.user.id,
+      action: "patient.created",
+      entityType: "patient",
+      entityId: created.id,
+      metadata: { name: parsed.data.fullName },
+    });
     revalidatePath("/app/patients");
     return { success: "Pasien ditambahkan." };
   } catch (err) {
@@ -53,6 +62,13 @@ export async function updatePatientAction(
 
   try {
     await updatePatient(session.user.tenantId!, parsed.data);
+    await logAudit({
+      tenantId: session.user.tenantId!,
+      actorId: session.user.id,
+      action: "patient.updated",
+      entityType: "patient",
+      entityId: parsed.data.id,
+    });
     revalidatePath(`/app/patients/${parsed.data.id}`);
     revalidatePath("/app/patients");
     return { success: "Data pasien diperbarui." };
@@ -66,6 +82,13 @@ export async function deletePatientAction(formData: FormData): Promise<void> {
   const session = await requirePermission("patient:manage");
   const id = String(formData.get("id"));
   await softDeletePatient(session.user.tenantId!, id);
+  await logAudit({
+    tenantId: session.user.tenantId!,
+    actorId: session.user.id,
+    action: "patient.deleted",
+    entityType: "patient",
+    entityId: id,
+  });
   revalidatePath("/app/patients");
   redirect("/app/patients");
 }

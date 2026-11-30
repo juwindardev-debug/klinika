@@ -13,6 +13,7 @@ const NAV: { href: string; label: string; perm: Permission }[] = [
   { href: "/app/schedules", label: "Jadwal Dokter", perm: "schedule:read" },
   { href: "/app/staff", label: "Staf & Peran", perm: "staff:manage" },
   { href: "/app/billing", label: "Langganan", perm: "billing:manage" },
+  { href: "/app/audit", label: "Audit Log", perm: "audit:read" },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
