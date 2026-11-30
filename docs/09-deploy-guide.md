@@ -163,3 +163,5 @@ Setelah situs hidup, kita akan:
 - Ambil **screenshot** tiap layar utama.
 - Tulis **case study** portofolio (masalah → solusi → tech → hasil) untuk ditampilkan ke calon klien JDS.
 - Finalisasi README dengan **link demo live** + akun demo.
+
+<!-- redeploy trigger 2026-11-30T13:55:10.0201660+07:00 -->
