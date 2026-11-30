@@ -25,6 +25,11 @@ Public booking example: https://klinika-ibrl.netlify.app/book/dentalcare-plus
 ## Deploy (free)
 Step-by-step beginner guide: **[`docs/09-deploy-guide.md`](./docs/09-deploy-guide.md)**.
 Stack: **Netlify** (hosts Next.js, SSR + API + middleware) + **Neon** (PostgreSQL), both free.
+
+> **Performance note:** the Neon database is hosted in **US East (Ohio)** to colocate with
+> Netlify's default function region (`cmh`). Keeping compute and database in the same
+> region removes cross-continent round-trips (which otherwise add several seconds per
+> page on DB-heavy screens).
 Config already included: `netlify.toml` + `@netlify/plugin-nextjs`. Set env vars (`DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`, `WEBHOOK_*`, `CRON_SECRET`), then run `pnpm db:migrate && pnpm db:seed` against the Neon database.
 
 ---
