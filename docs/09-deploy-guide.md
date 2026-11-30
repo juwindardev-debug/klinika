@@ -167,3 +167,5 @@ Setelah situs hidup, kita akan:
 <!-- redeploy trigger 2026-11-30T13:55:10.0201660+07:00 -->
 
 <!-- verify-us-db 2026-11-30T14:19:29.8248472+07:00 -->
+
+<!-- live-app-us 2026-11-30T14:26:29.4687479+07:00 -->
