@@ -170,3 +170,34 @@
 
 ### Berikutnya
 - **M5 — Booking Publik & Reminder:** halaman `/book/[slug]`, cron reminder H-1 (idempoten), notifikasi in-app + log.
+
+---
+
+## M5 — Public Booking & Reminders ✅ (selesai)
+
+**Tanggal:** 2026.
+
+### Yang dibangun
+- **Rate limiter (`src/lib/utils/rate-limit.ts`):** fixed-window in-memory (swappable ke Upstash), `clientIp()` dari header proxy, `__resetRateLimit()` untuk test.
+- **Public booking service (`src/lib/services/public-booking.ts`):** resolve tenant by slug (status active), daftar layanan/dokter **public-safe** (tanpa email), **dedupe pasien by phone**, `createPublicBooking` (createdBy=null, source=public) memakai jalur `createAppointment` bersama (validasi jam, anti-bentrok, quota).
+- **Auto-scheduling reminder:** `createAppointment` kini membuat `notification_jobs` H-1 (`onConflictDoNothing`, idempoten); `rescheduleAppointment` memindahkan reminder; `createdBy` nullable.
+- **Reminder worker (`src/lib/services/reminders.ts`):** `processDueReminders(now, tenantId?)` — ambil job due, jika appointment masih booked/confirmed & future → buat notifikasi untuk staf aktif + `sent`; jika batal/no-show/lampau → `cancelled`. **Idempoten** (status di-flip atomik dalam transaksi; run ganda tidak menggandakan).
+- **API publik:** `GET /api/public/[slug]/slots` (rate limit 30/menit), `POST /api/public/[slug]/book` (rate limit 10/10menit, honeypot, validasi Zod).
+- **Cron endpoint:** `POST/GET /api/cron/reminders` — bearer `CRON_SECRET` (401 tanpa auth), memproses reminder global.
+- **UI publik:** `/book/[slug]` (stepper 3 langkah: layanan→jadwal→data, slot live, honeypot, responsif) + `/book/[slug]/success`.
+- **Notifikasi in-app:** `/app/notifications` (kotak masuk, tandai dibaca, tombol "Jalankan reminder (demo)"), **bell + badge unread** di topbar, item nav.
+
+### Verifikasi (lulus)
+- `typecheck` 0 · `lint` 0 · `build` sukses (23 route, termasuk `/book/[slug]`, `/api/public/*`, `/api/cron/reminders`, `/app/notifications`).
+- `pnpm test` → **85/85** (unit: rate-limit 4 + sebelumnya; integration: **public-booking 5, reminders 3** + sebelumnya).
+- **Integration public booking:** resolve tenant, list layanan/dokter, create booking, **dedupe pasien**, reminder job dibuat, **double-book 409**, slug tak dikenal ditolak.
+- **Integration reminders:** job→sent + staf ternotifikasi; **idempotent** (run kedua tidak re-notify); appointment batal → job `cancelled`.
+- **E2E live:** `/book/dentalcare-plus` 200; slots API 15 slot; **booking 201** (Scaling Gigi); **duplikat 409**; success page 200; **cron tanpa auth 401**, **dengan auth 200** (`processed:1, sent:1`); `/app/notifications` 200 + bell tampil.
+
+### Catatan
+- Rate limiter in-memory (per-instance) — cukup untuk demo; produksi → Upstash Redis (sudah direncanakan di strategi deploy).
+- Cron di produksi: Cloudflare Cron Trigger memanggil `/api/cron/reminders` (bearer). Tombol demo memproses tenant saat ini saja.
+- Booking publik memakai jalur `createAppointment` yang sama → seluruh aturan (jam praktik, anti-bentrok DB, kuota) otomatis berlaku.
+
+### Berikutnya
+- **M6 — REST API & Webhook:** API key per tenant, endpoint `/api/v1/*` (appointments/patients/services), webhook keluar bertanda tangan + retry, dokumentasi OpenAPI.

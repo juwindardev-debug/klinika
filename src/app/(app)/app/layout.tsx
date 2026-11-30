@@ -3,6 +3,7 @@ import { requireStaffSession } from "@/lib/auth/session";
 import { can, type Permission, type Role } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { tenants } from "@/lib/db/schema";
+import { unreadCount } from "@/lib/services/notifications";
 import { AppShell, type NavItem } from "@/components/app/app-shell";
 
 const NAV: { href: string; label: string; perm: Permission }[] = [
@@ -14,6 +15,7 @@ const NAV: { href: string; label: string; perm: Permission }[] = [
   { href: "/app/staff", label: "Staf & Peran", perm: "staff:manage" },
   { href: "/app/billing", label: "Langganan", perm: "billing:manage" },
   { href: "/app/audit", label: "Audit Log", perm: "audit:read" },
+  { href: "/app/notifications", label: "Notifikasi", perm: "appointment:read" },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -35,6 +37,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     label: n.label,
   }));
 
+  const unread = session.user.tenantId
+    ? await unreadCount(session.user.tenantId, session.user.id)
+    : 0;
+
   return (
     <AppShell
       user={{
@@ -44,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }}
       tenantName={tenantName}
       nav={nav}
+      unreadCount={unread}
     >
       {children}
     </AppShell>

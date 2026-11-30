@@ -16,10 +16,11 @@ export interface AppShellProps {
   user: { name: string; email: string; role: string };
   tenantName: string;
   nav: NavItem[];
+  unreadCount?: number;
   children: React.ReactNode;
 }
 
-export function AppShell({ user, tenantName, nav, children }: AppShellProps) {
+export function AppShell({ user, tenantName, nav, unreadCount = 0, children }: AppShellProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -69,6 +70,18 @@ export function AppShell({ user, tenantName, nav, children }: AppShellProps) {
         <span className="hidden text-sm text-[var(--color-muted)] sm:inline">· {tenantName}</span>
 
         <div className="ml-auto flex items-center gap-3">
+          <Link
+            href="/app/notifications"
+            className="relative grid h-9 w-9 place-items-center rounded-[var(--radius-md)] border border-[var(--color-border)] hover:bg-[var(--color-surface)]"
+            aria-label={`Notifikasi${unreadCount > 0 ? `, ${unreadCount} belum dibaca` : ""}`}
+          >
+            <span aria-hidden>🔔</span>
+            {unreadCount > 0 ? (
+              <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--color-accent)] px-1 text-[10px] font-bold text-white">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            ) : null}
+          </Link>
           <div className="hidden text-right sm:block">
             <div className="text-sm font-medium leading-tight">{user.name}</div>
             <div className="text-xs text-[var(--color-muted)]">{user.email}</div>

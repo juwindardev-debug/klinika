@@ -279,7 +279,7 @@ export const appointments = pgTable(
     status: apptStatus("status").notNull().default("booked"),
     source: text("source").notNull().default("staff"),
     cancelReason: text("cancel_reason"),
-    createdBy: uuid("created_by").references(() => users.id),
+    createdBy: uuid("created_by").references(() => users.id), // null for public bookings
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

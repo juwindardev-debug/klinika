@@ -16,6 +16,7 @@ import {
   doctorSchedules,
   doctorDaysOff,
   medicalNotes,
+  notificationJobs,
   users,
 } from "@/lib/db/schema";
 import { ServiceError } from "./errors";
@@ -242,7 +243,7 @@ function isExclusionViolation(err: unknown): boolean {
 export async function createAppointment(
   tenantId: string,
   input: { patientId: string; doctorId: string; serviceId: string; date: string; time: string },
-  createdBy: string,
+  createdBy: string | null,
 ): Promise<{ id: string }> {
   // Enforce the plan's monthly appointment quota.
   const { assertCanCreateAppointment } = await import("./billing");
@@ -269,10 +270,25 @@ export async function createAppointment(
           startAt,
           endAt,
           status: "booked",
-          source: "staff",
+          source: createdBy ? "staff" : "public",
           createdBy,
         })
         .returning({ id: appointments.id });
+
+      // Schedule the H-1 reminder (idempotent via unique(type, appointmentId)).
+      const reminderAt = new Date(startAt.getTime() - 24 * 3600 * 1000);
+      await tx
+        .insert(notificationJobs)
+        .values({
+          tenantId,
+          appointmentId: row.id,
+          type: "reminder_h1",
+          channel: "inapp",
+          status: "pending",
+          scheduledAt: reminderAt,
+        })
+        .onConflictDoNothing();
+
       return row;
     });
   } catch (err) {
@@ -418,6 +434,18 @@ export async function rescheduleAppointment(
         .update(appointments)
         .set({ startAt, endAt, updatedAt: new Date() })
         .where(and(eq(appointments.tenantId, tenantId), eq(appointments.id, input.appointmentId)));
+      // Move the pending H-1 reminder to the new time.
+      const reminderAt = new Date(startAt.getTime() - 24 * 3600 * 1000);
+      await tx
+        .update(notificationJobs)
+        .set({ scheduledAt: reminderAt, status: "pending", sentAt: null })
+        .where(
+          and(
+            eq(notificationJobs.tenantId, tenantId),
+            eq(notificationJobs.appointmentId, input.appointmentId),
+            eq(notificationJobs.type, "reminder_h1"),
+          ),
+        );
     });
   } catch (err) {
     if (isExclusionViolation(err)) {
