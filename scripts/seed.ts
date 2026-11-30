@@ -15,6 +15,7 @@ import "dotenv/config";
 import { randomBytes, scryptSync } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, client } from "../src/lib/db";
+import { hashPassword } from "../src/lib/auth/password";
 import {
   plans,
   tenants,
@@ -36,12 +37,6 @@ import {
 } from "../src/lib/db/schema";
 
 const DEMO_PASSWORD = "Password123!";
-
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(password, salt, 64).toString("hex");
-  return `scrypt$${salt}$${hash}`;
-}
 
 // Deterministic PRNG so the demo dataset is reproducible.
 function mulberry32(seed: number) {
@@ -121,7 +116,7 @@ async function main() {
     ])
     .returning();
 
-  const passwordHash = hashPassword(DEMO_PASSWORD);
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   type TenantSpec = {
     name: string;

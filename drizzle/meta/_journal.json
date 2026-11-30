@@ -15,6 +15,13 @@
       "when": 1796006051430,
       "tag": "0001_rls_and_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796006965920,
+      "tag": "0002_rls_identity_tables",
+      "breakpoints": true
     }
   ]
 }

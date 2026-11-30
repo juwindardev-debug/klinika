@@ -138,6 +138,26 @@ Legend: ✅ penuh · ⚠️ terbatas/own · ❌ tidak.
 - **Isolation layer 2 (DB):** **Postgres Row-Level Security (RLS)** dengan `SET app.current_tenant` per transaksi; policy `USING (tenant_id = current_setting('app.current_tenant')::uuid)`.
 - **Tenant context:** diambil dari session (membership aktif), bukan dari input klien.
 
+### 5a. RLS scope (implemented M1)
+
+RLS diaktifkan pada **tabel bisnis** (appointments, patients, services, doctor_schedules,
+doctor_days_off, medical_notes, subscriptions, invoices, payments, notification_jobs,
+notifications, api_keys, webhook_endpoints, webhook_deliveries). Query bisnis dijalankan
+via `withTenant(tenantId, tx => …)` yang memanggil `set_config('app.current_tenant', …, true)`
+(SET LOCAL) sehingga policy `tenant_id = current_setting('app.current_tenant')::uuid` berlaku.
+
+**Pengecualian (RLS dinonaktifkan sengaja):** `memberships`, `invitations`, `audit_logs`.
+Alasannya, tabel ini diakses di luar konteks satu tenant:
+- login perlu membaca membership user **sebelum** tenant aktif,
+- penerimaan undangan berjalan **sebelum** user menjadi anggota,
+- audit platform-level membaca lintas tenant.
+
+Isolasi tabel-tabel ini dijamin oleh **app layer** (semua query di-scope eksplisit by
+`user_id`/`tenant_id`) — sudah diverifikasi (RLS test: `memberships` difilter `tenant_id`
+di data layer). Di produksi, tabel ini akan dibatasi via **role DB khusus + column-level
+grants**; `withTenant` tetap dipakai untuk konsistensi. Detail implementasi:
+`src/lib/db/tenant.ts` dan migrasi `drizzle/0002_rls_identity_tables.sql`.
+
 ---
 
 ## 6. Security Design

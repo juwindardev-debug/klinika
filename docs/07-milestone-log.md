@@ -36,3 +36,43 @@
 
 ### Berikutnya
 - **M1 — Auth & Tenancy:** Auth.js, Argon2id, register/login/logout, onboarding organisasi, undang staf, RBAC guard, tenant context untuk RLS.
+
+---
+
+## M1 — Auth & Tenancy ✅ (selesai)
+
+**Tanggal:** 2026.
+
+### Yang dibangun
+- **Auth.js v5 (NextAuth beta)** dengan Credentials provider, **sesi JWT** (membawa `id`, `role`, `tenantId`, `tenantSlug`).
+  - `src/lib/auth/config.ts` — konfigurasi **edge-safe** (dipakai middleware, tanpa DB).
+  - `src/lib/auth/index.ts` — instance penuh (Node) + verifikasi ke DB.
+  - `src/lib/auth/session.ts` — `requireStaffSession()` / `requirePermission()`.
+- **Argon2id** via `hash-wasm` (works di Node & edge) — `src/lib/auth/password.ts`. Parameter OWASP (m=19MiB, t=2, p=1).
+- **Token & hashing** — `src/lib/auth/tokens.ts` (opaque token + SHA-256 untuk undangan).
+- **RBAC** — `src/lib/auth/permissions.ts` (single source of truth; 5 role, permission map sesuai matriks).
+- **Multi-tenant enforcement:**
+  - `src/lib/db/tenant.ts` → `withTenant()` menjalankan `set_config('app.current_tenant', …, true)` (SET LOCAL) per transaksi → mengaktifkan RLS.
+  - **Migrasi `0002`**: RLS dinonaktifkan khusus untuk `memberships`, `invitations`, `audit_logs` (diakses di luar konteks tenant saat login/accept/platform). Tabel bisnis lain tetap RLS-aktif + query di-scope eksplisit.
+- **Domain service** — `src/lib/services/auth-service.ts`: `registerOrganization` (buat tenant + owner + trial 14 hari + audit, atomic), `inviteStaff`, `acceptInvitation`.
+- **Server actions** — `src/lib/actions/auth.ts` (login/register/logout/accept), `src/lib/actions/staff.ts` (invite dengan batas peran).
+- **UI:** `/login`, `/register`, `/accept-invite` (AuthCard, form React 19 `useActionState`, `useFormStatus`), app shell responsif (sidebar + drawer mobile, topbar, logout), `/app` dashboard (KPI **dari data nyata** via `withTenant`), `/app/staff` (tabel anggota + form undang + tautan undangan).
+- **Middleware** (`src/middleware.ts`) — proteksi `/app/*` (redirect anon → `/login`), redirect user login dari halaman auth, blokir non-staff.
+
+### Verifikasi (lulus)
+- `pnpm typecheck` → 0 error · `pnpm lint` → 0 error · `pnpm build` → sukses (9 route) · build **tanpa DB** (CI-safe).
+- `pnpm test` → **22/22** (unit: permissions 8, password 5, slug 4, utils 3; integration: **RLS isolation 2**).
+- **E2E auth live** (server `next start` + DB):
+  - CSRF issued · login 200 · session `owner@sehatbersama.test / role=owner / tenant=sehat-bersama`.
+  - `/app` (auth) → 200 + konten dashboard; `/app` (anon) → **307** redirect.
+  - Password salah → **tanpa sesi**; `/register` reachable.
+- **RLS integration test** (role non-owner): scoped → hanya baris tenant-nya (< global), tanpa konteks → **0**.
+
+### Catatan / keputusan
+- **RLS identity-table exception** didokumentasikan (lihat `docs/02-architecture.md` §5a). Isolasi tabel tsb dijamin di app layer; produksi akan memakai role DB + column-level grants.
+- Sesi **JWT** (bukan DB) agar middleware edge-safe & cepat; trade-off: revokasi instan butuh `tokenVersion` (direncanakan di hardening M7).
+- Saat deploy (M8) ke Cloudflare: tambahkan flag `nodejs_compat` (OpenNext) karena Auth.js edge bundle mereferensikan `CompressionStream` (tersedia di Workers). Warning build terkait bersifat non-fatal.
+- Multi-tenant per-user >1 masih memilih membership aktif pertama; tenant switcher menyusul.
+
+### Berikutnya
+- **M2 — Operasional Inti:** CRUD layanan, jam praktik dokter, CRUD pasien, **penjadwalan appointment** (kalender, anti-bentrok, status lifecycle).

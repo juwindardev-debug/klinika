@@ -5,7 +5,7 @@
 >
 > **Portfolio Project #1 — Juwantara Digital Studio (JDS).**
 
-**Status:** 🚧 Milestone **M0 — Scaffold & Foundation** complete. Application features are built in subsequent milestones (see `docs/06-roadmap-qa.md`).
+**Status:** 🚧 Milestone **M0 (Scaffold)** & **M1 (Auth & Tenancy)** complete. Features build up in subsequent milestones (see `docs/06-roadmap-qa.md`).
 
 ---
 
@@ -113,11 +113,19 @@ tests/                     # unit / integration / e2e
 
 ## Security highlights (already in M0)
 
-- **Tenant isolation at DB level:** Row-Level Security enabled on 17 tenant tables;
-  verified that a non-owner app role sees only its tenant's rows (and 0 without context).
+- **Authentication:** Auth.js v5 (JWT sessions) + **Argon2id** password hashing (works on Node & edge).
+- **RBAC:** central permission map (`src/lib/auth/permissions.ts`), enforced server-side.
+- **Tenant isolation at DB level:** Row-Level Security on business tables; every query
+  runs through `withTenant()` which sets `app.current_tenant`. Verified a non-owner role
+  sees only its tenant's rows (0 without context). Identity tables (`memberships`,
+  `invitations`, `audit_logs`) are app-scoped (see `docs/02-architecture.md` §5a).
 - **No double-booking:** Postgres `EXCLUDE USING gist` constraint on `appointments`
   (cancelled/no-show release the slot).
 - Security headers configured in `next.config.ts` (CSP hardened further in M7).
+
+### Demo login
+- Owner: `owner@sehatbersama.test` / `Password123!`
+- (All seeded users share the demo password.)
 
 See `docs/02-architecture.md` §6 and `docs/03-database-design.md`.
 
