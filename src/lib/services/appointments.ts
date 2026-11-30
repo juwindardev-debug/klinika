@@ -499,6 +499,49 @@ export async function listNotes(tenantId: string, appointmentId: string): Promis
   });
 }
 
+/**
+ * Batch variant: fetch notes for MANY appointments in one round-trip.
+ * Returns a map appointmentId -> notes (avoids an N+1 per appointment).
+ */
+export async function listNotesForAppointments(
+  tenantId: string,
+  appointmentIds: string[],
+): Promise<Map<string, NoteRow[]>> {
+  const map = new Map<string, NoteRow[]>();
+  if (appointmentIds.length === 0) return map;
+  return withTenant(tenantId, async (tx) => {
+    const rows = await tx
+      .select({
+        id: medicalNotes.id,
+        appointmentId: medicalNotes.appointmentId,
+        content: medicalNotes.content,
+        authorId: medicalNotes.authorId,
+        createdAt: medicalNotes.createdAt,
+      })
+      .from(medicalNotes)
+      .where(
+        and(
+          eq(medicalNotes.tenantId, tenantId),
+          inArray(medicalNotes.appointmentId, appointmentIds),
+        ),
+      )
+      .orderBy(medicalNotes.createdAt);
+    const names = await doctorNameMap(rows.map((r) => r.authorId));
+    for (const r of rows) {
+      const list = map.get(r.appointmentId) ?? [];
+      list.push({
+        id: r.id,
+        content: r.content,
+        authorId: r.authorId,
+        authorName: names.get(r.authorId) ?? "—",
+        createdAt: r.createdAt,
+      });
+      map.set(r.appointmentId, list);
+    }
+    return map;
+  });
+}
+
 export async function addNote(
   tenantId: string,
   input: { appointmentId: string; content: string },

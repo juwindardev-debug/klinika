@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { can, type Role } from "@/lib/auth/permissions";
-import { listAppointmentsByDate, listNotes } from "@/lib/services/appointments";
+import { listAppointmentsByDate, listNotesForAppointments } from "@/lib/services/appointments";
 import { listPatients } from "@/lib/services/patients";
 import { listDoctors, listServices } from "@/lib/services/catalog";
 import { allowedTransitions } from "@/lib/domain/appointment-status";
@@ -44,17 +44,18 @@ export default async function AppointmentsPage({
     listServices(tenantId, { activeOnly: true }),
   ]);
 
-  // Notes per appointment (day volume is small).
-  const notesByAppt = new Map<string, NoteView[]>();
-  if (canNote) {
-    await Promise.all(
-      appts.map(async (a) => {
-        const rows = await listNotes(tenantId, a.id);
-        notesByAppt.set(
-          a.id,
-          rows.map((n) => ({ id: n.id, content: n.content, authorName: n.authorName })),
-        );
-      }),
+  // Notes for all appointments in ONE batch query (avoids an N+1 round-trip).
+  let notesByAppt = new Map<string, NoteView[]>();
+  if (canNote && appts.length > 0) {
+    const notesMap = await listNotesForAppointments(
+      tenantId,
+      appts.map((a) => a.id),
+    );
+    notesByAppt = new Map(
+      [...notesMap.entries()].map(([id, rows]) => [
+        id,
+        rows.map((n) => ({ id: n.id, content: n.content, authorName: n.authorName })),
+      ]),
     );
   }
 

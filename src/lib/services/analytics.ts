@@ -1,18 +1,14 @@
 /**
  * Analytics service — all figures derived from live, tenant-scoped queries.
- * Business tables are RLS-protected, so every read runs inside `withTenant`.
+ *
+ * PERFORMANCE: every query filters `tenant_id` explicitly (RLS is a backstop).
+ * To keep the dashboard fast on high-latency links (e.g. Netlify↔Neon across
+ * regions), all KPIs are consolidated into ONE query (via scalar subselects)
+ * and all chart data into a SECOND query (array aggregation) — so the page
+ * costs ~2 DB round-trips instead of ~12.
  */
-import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { withTenant } from "@/lib/db/tenant";
-import { db } from "@/lib/db";
-import {
-  appointments,
-  patients,
-  services,
-  memberships,
-  invoices,
-  users,
-} from "@/lib/db/schema";
 
 const TZ = "Asia/Jakarta";
 
@@ -88,124 +84,73 @@ export async function getAnalytics(tenantId: string): Promise<Analytics> {
   const d30 = daysAgoJakarta(30);
 
   return withTenant(tenantId, async (tx) => {
-    const num = (r: { c: unknown } | undefined) => Number(r?.c ?? 0);
+    const num = (v: unknown) => Number(v ?? 0);
 
-    const [todayRow] = await tx
-      .select({ c: count() })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.tenantId, tenantId),
-          gte(appointments.startAt, today),
-          lt(appointments.startAt, tomorrow),
-        ),
-      );
-
-    const [monthRow] = await tx
-      .select({ c: count() })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.tenantId, tenantId),
-          gte(appointments.startAt, monthStart),
-          lt(appointments.startAt, tomorrow),
-        ),
-      );
-
-    const [completedRow] = await tx
-      .select({ c: count() })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.tenantId, tenantId),
-          gte(appointments.startAt, monthStart),
-          lt(appointments.startAt, tomorrow),
-          eq(appointments.status, "completed"),
-        ),
-      );
-
-    const [noShowRow] = await tx
-      .select({ c: count() })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.tenantId, tenantId),
-          gte(appointments.startAt, d30),
-          eq(appointments.status, "no_show"),
-        ),
-      );
-
-    const [total30Row] = await tx
-      .select({ c: count() })
-      .from(appointments)
-      .where(and(eq(appointments.tenantId, tenantId), gte(appointments.startAt, d30)));
-
-    const [newPatientsRow] = await tx
-      .select({ c: count() })
-      .from(patients)
-      .where(and(eq(patients.tenantId, tenantId), gte(patients.createdAt, d30)));
-
-    const [revenueRow] = await tx
-      .select({ c: sql<string>`coalesce(sum(${invoices.amountCents}), 0)` })
-      .from(invoices)
-      .where(
-        and(
-          eq(invoices.tenantId, tenantId),
-          eq(invoices.status, "paid"),
-          gte(invoices.paidAt, monthStart),
-          lt(invoices.paidAt, tomorrow),
-        ),
-      );
-
-    const [staffRow] = await tx
-      .select({ c: count() })
-      .from(memberships)
-      .where(and(eq(memberships.tenantId, tenantId), eq(memberships.status, "active")));
-
-    const [servicesRow] = await tx
-      .select({ c: count() })
-      .from(services)
-      .where(and(eq(services.tenantId, tenantId), eq(services.isActive, true)));
-
-    // Appointment trend — last 14 days grouped by Jakarta calendar day.
-    const trendRows = await tx.execute(sql`
-      SELECT to_char(date_trunc('day', start_at AT TIME ZONE ${TZ}), 'YYYY-MM-DD') AS d,
-             count(*)::int AS c
-      FROM appointments
-      WHERE tenant_id = ${tenantId} AND start_at >= ${daysAgoJakarta(13).toISOString()}::timestamptz
-      GROUP BY 1 ORDER BY 1
+    // ---- Query 1: all scalar KPIs in a single round-trip ----
+    const kpiRows = await tx.execute(sql`
+      SELECT
+        (SELECT count(*) FROM appointments WHERE tenant_id = ${tenantId}
+           AND start_at >= ${today.toISOString()}::timestamptz AND start_at < ${tomorrow.toISOString()}::timestamptz)::int AS appt_today,
+        (SELECT count(*) FROM appointments WHERE tenant_id = ${tenantId}
+           AND start_at >= ${monthStart.toISOString()}::timestamptz AND start_at < ${tomorrow.toISOString()}::timestamptz)::int AS appt_month,
+        (SELECT count(*) FROM appointments WHERE tenant_id = ${tenantId}
+           AND start_at >= ${monthStart.toISOString()}::timestamptz AND start_at < ${tomorrow.toISOString()}::timestamptz
+           AND status = 'completed')::int AS completed_month,
+        (SELECT count(*) FROM appointments WHERE tenant_id = ${tenantId}
+           AND start_at >= ${d30.toISOString()}::timestamptz AND status = 'no_show')::int AS noshow_30,
+        (SELECT count(*) FROM appointments WHERE tenant_id = ${tenantId}
+           AND start_at >= ${d30.toISOString()}::timestamptz)::int AS total_30,
+        (SELECT count(*) FROM patients WHERE tenant_id = ${tenantId}
+           AND created_at >= ${d30.toISOString()}::timestamptz)::int AS new_patients_30,
+        (SELECT coalesce(sum(amount_cents),0) FROM invoices WHERE tenant_id = ${tenantId}
+           AND status = 'paid' AND paid_at >= ${monthStart.toISOString()}::timestamptz
+           AND paid_at < ${tomorrow.toISOString()}::timestamptz)::bigint AS revenue_month,
+        (SELECT count(*) FROM memberships WHERE tenant_id = ${tenantId} AND status = 'active')::int AS staff_active,
+        (SELECT count(*) FROM services WHERE tenant_id = ${tenantId} AND is_active = true)::int AS services_active
     `);
+    const k = (kpiRows[0] ?? {}) as Record<string, unknown>;
+    const total30 = num(k.total_30);
 
-    // Status breakdown — last 30 days.
-    const statusRows = await tx
-      .select({ status: appointments.status, c: count() })
-      .from(appointments)
-      .where(and(eq(appointments.tenantId, tenantId), gte(appointments.startAt, d30)))
-      .groupBy(appointments.status);
-
-    // Revenue trend — last 6 months (paid invoices) grouped by Jakarta month.
-    const revenueRows = await tx.execute(sql`
-      SELECT to_char(date_trunc('month', paid_at AT TIME ZONE ${TZ}), 'YYYY-MM') AS m,
-             coalesce(sum(amount_cents), 0)::bigint AS c
-      FROM invoices
-      WHERE tenant_id = ${tenantId} AND status = 'paid' AND paid_at IS NOT NULL
-        AND paid_at >= ${daysAgoJakarta(182).toISOString()}::timestamptz
-      GROUP BY 1 ORDER BY 1
+    // ---- Query 2: all chart data via array aggregation (single round-trip) ----
+    const chartRows = await tx.execute(sql`
+      SELECT
+        (SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM (
+           SELECT to_char(date_trunc('day', start_at AT TIME ZONE ${TZ}), 'YYYY-MM-DD') AS date,
+                  count(*)::int AS count
+           FROM appointments
+           WHERE tenant_id = ${tenantId} AND start_at >= ${daysAgoJakarta(13).toISOString()}::timestamptz
+           GROUP BY 1 ORDER BY 1
+        ) t) AS trend,
+        (SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM (
+           SELECT status, count(*)::int AS count
+           FROM appointments
+           WHERE tenant_id = ${tenantId} AND start_at >= ${d30.toISOString()}::timestamptz
+           GROUP BY status
+        ) t) AS statuses,
+        (SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM (
+           SELECT to_char(date_trunc('month', paid_at AT TIME ZONE ${TZ}), 'YYYY-MM') AS month,
+                  coalesce(sum(amount_cents),0)::bigint AS cents
+           FROM invoices
+           WHERE tenant_id = ${tenantId} AND status = 'paid' AND paid_at IS NOT NULL
+             AND paid_at >= ${daysAgoJakarta(182).toISOString()}::timestamptz
+           GROUP BY 1 ORDER BY 1
+        ) t) AS revenue,
+        (SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM (
+           SELECT a.doctor_id::text AS "doctorId", u.name AS name, count(*)::int AS count
+           FROM appointments a JOIN users u ON u.id = a.doctor_id
+           WHERE a.tenant_id = ${tenantId} AND a.start_at >= ${d30.toISOString()}::timestamptz
+           GROUP BY a.doctor_id, u.name ORDER BY count(*) DESC LIMIT 5
+        ) t) AS doctors
     `);
+    const cRow = (chartRows[0] ?? {}) as Record<string, unknown>;
+    const trendRaw = (cRow.trend ?? []) as Array<{ date: string; count: number }>;
+    const statusRaw = (cRow.statuses ?? []) as Array<{ status: string; count: number }>;
+    const revenueRaw = (cRow.revenue ?? []) as Array<{ month: string; cents: string | number }>;
+    const doctorRaw = (cRow.doctors ?? []) as Array<{ doctorId: string; name: string; count: number }>;
 
-    // Top doctors by appointment count (last 30 days).
-    const doctorRows = await tx.execute(sql`
-      SELECT doctor_id::text AS id, count(*)::int AS c
-      FROM appointments
-      WHERE tenant_id = ${tenantId} AND start_at >= ${d30.toISOString()}::timestamptz
-      GROUP BY doctor_id ORDER BY c DESC LIMIT 5
-    `);
-
-    // Zero-fill appointment trend.
+    // Zero-fill appointment trend (14 days).
     const trendMap = new Map<string, number>();
-    for (const r of trendRows as unknown as Array<{ d: string; c: number }>) {
-      trendMap.set(r.d, Number(r.c));
-    }
+    for (const r of trendRaw) trendMap.set(r.date, Number(r.count));
     const appointmentTrend: TrendPoint[] = [];
     for (let i = 13; i >= 0; i--) {
       const day = daysAgoJakarta(i);
@@ -218,11 +163,9 @@ export async function getAnalytics(tenantId: string): Promise<Analytics> {
       appointmentTrend.push({ date: key, count: trendMap.get(key) ?? 0 });
     }
 
-    // Zero-fill revenue trend (last 6 months).
+    // Zero-fill revenue trend (6 months).
     const revMap = new Map<string, number>();
-    for (const r of revenueRows as unknown as Array<{ m: string; c: string }>) {
-      revMap.set(r.m, Number(r.c));
-    }
+    for (const r of revenueRaw) revMap.set(r.month, Number(r.cents));
     const revenueTrend: RevenuePoint[] = [];
     const base = startOfMonthJakarta();
     for (let i = 5; i >= 0; i--) {
@@ -236,37 +179,25 @@ export async function getAnalytics(tenantId: string): Promise<Analytics> {
       revenueTrend.push({ month: key, cents: revMap.get(key) ?? 0 });
     }
 
-    // Resolve doctor names.
-    const doctorLoadRows = doctorRows as unknown as Array<{ id: string; c: number }>;
-    let topDoctors: DoctorLoad[] = [];
-    if (doctorLoadRows.length > 0) {
-      const ids = doctorLoadRows.map((r) => r.id);
-      const nameRows = await db
-        .select({ id: users.id, name: users.name })
-        .from(users)
-        .where(inArray(users.id, ids));
-      const nameMap = new Map(nameRows.map((u) => [u.id, u.name]));
-      topDoctors = doctorLoadRows.map((r) => ({
-        doctorId: r.id,
-        name: nameMap.get(r.id) ?? "—",
-        count: Number(r.c),
-      }));
-    }
+    const topDoctors: DoctorLoad[] = doctorRaw.map((r) => ({
+      doctorId: r.doctorId,
+      name: r.name ?? "—",
+      count: Number(r.count),
+    }));
 
-    const total30 = num(total30Row);
     return {
       kpi: {
-        appointmentsToday: num(todayRow),
-        appointmentsThisMonth: num(monthRow),
-        completedThisMonth: num(completedRow),
-        noShowRate30d: total30 > 0 ? num(noShowRow) / total30 : 0,
-        newPatients30d: num(newPatientsRow),
-        revenueThisMonthCents: Number(revenueRow?.c ?? 0),
-        activeStaff: num(staffRow),
-        activeServices: num(servicesRow),
+        appointmentsToday: num(k.appt_today),
+        appointmentsThisMonth: num(k.appt_month),
+        completedThisMonth: num(k.completed_month),
+        noShowRate30d: total30 > 0 ? num(k.noshow_30) / total30 : 0,
+        newPatients30d: num(k.new_patients_30),
+        revenueThisMonthCents: num(k.revenue_month),
+        activeStaff: num(k.staff_active),
+        activeServices: num(k.services_active),
       },
       appointmentTrend,
-      statusBreakdown: statusRows.map((r) => ({ status: r.status, count: Number(r.c) })),
+      statusBreakdown: statusRaw.map((r) => ({ status: r.status, count: Number(r.count) })),
       revenueTrend,
       topDoctors,
     };
