@@ -5,9 +5,22 @@
 >
 > **Portfolio Project #1 — Juwantara Digital Studio (JDS).**
 
-**Status:** 🚧 Milestones **M0–M7** complete (Scaffold, Auth & Tenancy, Operational Core, Billing, Analytics & Audit, Public Booking & Reminders, REST API & Webhooks, **Hardening & QA**). Next: M8 deploy. See `docs/06-roadmap-qa.md` and `docs/08-qa-and-security.md`.
+**Status:** ✅ **LIVE** — Milestones **M0–M8** complete (Scaffold → Auth → Operations → Billing → Analytics/Audit → Public Booking/Reminders → REST API/Webhooks → Hardening/QA → **Deployed**).
 
-**Public REST API** documented in [`public/openapi.yaml`](./public/openapi.yaml). Manage API keys & webhooks under **Developer** in the app.
+- 🌐 **Live demo:** **https://klinika-ibrl.netlify.app**
+- 📸 **Screenshots:** [`docs/screenshots/`](./docs/screenshots)
+- 📄 **Case study:** [`docs/10-case-study.md`](./docs/10-case-study.md)
+- 🔌 **Public REST API:** [`public/openapi.yaml`](./public/openapi.yaml)
+
+### Demo login
+| Role | Email | Password |
+|---|---|---|
+| Owner | `owner@sehatbersama.test` | `Password123!` |
+| Owner (other clinics) | `owner@dentalcare.test` · `owner@physiocare.test` | `Password123!` |
+
+Public booking example: https://klinika-ibrl.netlify.app/book/dentalcare-plus
+
+![Dashboard](docs/screenshots/04-dashboard.png)
 
 ## Deploy (free)
 Step-by-step beginner guide: **[`docs/09-deploy-guide.md`](./docs/09-deploy-guide.md)**.
