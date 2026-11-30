@@ -1,0 +1,243 @@
+openapi: 3.1.0
+info:
+  title: Klinika REST API
+  version: "1.0.0"
+  description: |
+    Public REST API for the Klinika clinic-operations platform.
+    Authenticate with a tenant API key via `Authorization: Bearer <key>` or `X-API-Key: <key>`.
+    Keys are created in the app under **Developer → API keys** and carry scopes.
+    All responses are scoped to the key's tenant.
+servers:
+  - url: https://klinika.example.com
+    description: Production
+  - url: http://localhost:3000
+    description: Local
+security:
+  - ApiKeyAuth: []
+paths:
+  /api/v1/services:
+    get:
+      summary: List clinic services
+      operationId: listServices
+      tags: [Services]
+      parameters:
+        - name: active
+          in: query
+          schema: { type: boolean }
+          description: Only return active services when true.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Service" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/patients:
+    get:
+      summary: List / search patients
+      operationId: listPatients
+      tags: [Patients]
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+          description: Search by name, phone or email.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Patient" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      summary: Create a patient
+      operationId: createPatient
+      tags: [Patients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName]
+              properties:
+                fullName: { type: string, example: "Budi Santoso" }
+                phone: { type: string, example: "081234567890" }
+                email: { type: string, format: email }
+                dob: { type: string, format: date, example: "1990-05-01" }
+                notes: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/appointments:
+    get:
+      summary: List appointments for a day
+      operationId: listAppointments
+      tags: [Appointments]
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+          description: YYYY-MM-DD in Asia/Jakarta. Defaults to today.
+        - name: doctorId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Appointment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/v1/appointments/{id}:
+    get:
+      summary: Get a single appointment
+      operationId: getAppointment
+      tags: [Appointments]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Appointment" }
+        "404": { description: Not found }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+webhooks:
+  appointmentCreated:
+    post:
+      summary: appointment.created
+      description: |
+        Sent when an appointment is created (staff or public booking).
+        Verify with header `X-Klinika-Signature: t=<unix>,v1=<hmac_sha256(secret, "t.body")>`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: string }
+                event: { type: string, example: appointment.created }
+                data: { $ref: "#/components/schemas/Appointment" }
+                created: { type: integer }
+  appointmentCompleted:
+    post:
+      summary: appointment.completed
+  invoicePaid:
+    post:
+      summary: invoice.paid
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: http
+      scheme: bearer
+      description: "Tenant API key, e.g. Authorization: Bearer klk_live_…"
+  responses:
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Key lacks the required scope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Service:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        durationMin: { type: integer }
+        priceCents: { type: integer }
+        price: { type: number, description: "Price in major currency units (IDR)" }
+        isActive: { type: boolean }
+    Patient:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        dob: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    Appointment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [booked, confirmed, arrived, in_progress, completed, cancelled, no_show]
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        source: { type: string, enum: [staff, public] }
+        patient:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        doctor:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        service:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }

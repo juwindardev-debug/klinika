@@ -5,7 +5,9 @@
 >
 > **Portfolio Project #1 — Juwantara Digital Studio (JDS).**
 
-**Status:** 🚧 Milestones **M0 (Scaffold)**, **M1 (Auth & Tenancy)**, **M2 (Operational Core)**, **M3 (Billing & Subscription)**, **M4 (Dashboard Analytics & Audit)**, **M5 (Public Booking & Reminders)** complete. Features build up in subsequent milestones (see `docs/06-roadmap-qa.md`).
+**Status:** 🚧 Milestones **M0–M6** complete (Scaffold, Auth & Tenancy, Operational Core, Billing, Analytics & Audit, Public Booking & Reminders, **REST API & Webhooks**). Next: M7 hardening/QA, M8 deploy. See `docs/06-roadmap-qa.md`.
+
+**Public REST API** documented in [`public/openapi.yaml`](./public/openapi.yaml). Manage API keys & webhooks under **Developer** in the app.
 
 ---
 

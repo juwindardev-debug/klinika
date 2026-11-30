@@ -16,6 +16,7 @@ import { randomBytes, scryptSync } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, client } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
+import { encryptSecret, hashApiKey } from "../src/lib/services/webhook";
 import {
   plans,
   tenants,
@@ -409,10 +410,14 @@ async function main() {
         prefix: rawKey.slice(0, 12),
         scopes: ["appointments:read", "patients:read", "services:read"],
       });
+      // Demo endpoint points at the built-in sink so the round-trip is testable.
+      // Its signing secret equals WEBHOOK_SINK_SECRET so the sink verifies it.
+      const sinkSecret = process.env.WEBHOOK_SINK_SECRET || "demo-sink-secret-change-me";
       await db.insert(webhookEndpoints).values({
         tenantId: tenant.id,
-        url: `https://example.test/webhooks/${spec.slug}`,
-        secretHash: scryptSync("demo-webhook-secret", "klinika-wh-salt", 32).toString("hex"),
+        url: `${process.env.AUTH_URL || "http://localhost:3000"}/api/webhooks/sink`,
+        secretHash: await hashApiKey(sinkSecret),
+        secretCiphertext: await encryptSecret(sinkSecret),
         events: ["appointment.created", "appointment.completed", "invoice.paid"],
         isActive: true,
       });

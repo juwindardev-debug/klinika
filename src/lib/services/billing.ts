@@ -378,5 +378,13 @@ export async function applyPaymentSucceeded(event: WebhookEvent): Promise<void> 
       entityId: invoiceId,
       metadata: { plan: planCode, amount: event.data.amountCents },
     });
+
+    // Emit outgoing webhook event.
+    const { enqueueEventTx } = await import("./webhook-dispatch");
+    await enqueueEventTx(tx, tenantId, "invoice.paid", {
+      invoiceId,
+      amountCents: event.data.amountCents,
+      planCode,
+    });
   });
 }

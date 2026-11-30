@@ -514,6 +514,8 @@ export const webhookEndpoints = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     url: text("url").notNull(),
     secretHash: text("secret_hash").notNull(),
+    // Signing secret stored AES-GCM encrypted (needed to sign OUTGOING payloads).
+    secretCiphertext: text("secret_ciphertext"),
     events: jsonb("events").$type<string[]>().notNull().default([]),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

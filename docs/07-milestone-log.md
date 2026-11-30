@@ -201,3 +201,34 @@
 
 ### Berikutnya
 - **M6 — REST API & Webhook:** API key per tenant, endpoint `/api/v1/*` (appointments/patients/services), webhook keluar bertanda tangan + retry, dokumentasi OpenAPI.
+
+---
+
+## M6 — REST API & Webhooks ✅ (selesai)
+
+**Tanggal:** 2026.
+
+### Yang dibangun
+- **Crypto (`src/lib/services/webhook.ts`):** HMAC outgoing signature gaya Stripe (`t=<ts>,v1=<hex>`, verifikasi + anti-replay), **AES-256-GCM** encrypt/decrypt untuk menyimpan signing secret (perlu untuk menandatangani payload keluar), generator API key & webhook secret.
+- **API keys (`src/lib/services/api-keys.ts`):** buat (raw ditampilkan sekali, disimpan hash), list, revoke, `authenticateApiKey` (lookup lintas tenant; `api_keys` RLS dimatikan via migrasi `0005`), scopes.
+- **Helper `/api/v1` (`src/lib/api/v1-auth.ts`):** `requireApiKey(req, scope)` → 401/403/429 + rate limit per key.
+- **REST v1:** `GET /api/v1/services`, `GET/POST /api/v1/patients`, `GET /api/v1/appointments`, `GET /api/v1/appointments/[id]` — semua tenant-scoped + serializer stabil (`src/lib/api/v1-serializers.ts`).
+- **Webhook keluar (`src/lib/services/webhook-dispatch.ts`):** endpoint CRUD, `enqueueEventTx` (dipanggil saat `appointment.created`, `appointment.completed`, `invoice.paid`), `deliverDueDeliveries` (POST bertanda tangan, timeout, **retry backoff** 1→2→4… menit, maks 5, log `webhook_deliveries`).
+- **Receiver sink demo:** `POST /api/webhooks/sink` (verifikasi signature, 401 jika invalid) — memungkinkan round-trip penuh di portofolio.
+- **UI Developer (`/app/developer`):** kelola API key (buat/revoke, tampilkan raw sekali), webhook endpoint (buat/hapus, tampilkan secret sekali), **log pengiriman**, tombol "Kirim webhook tertunda (demo)". Item nav "Developer".
+- **OpenAPI 3.1** di `public/openapi.yaml` (disajikan di `/openapi.yaml`).
+
+### Verifikasi (lulus)
+- `typecheck` 0 · `lint` 0 · `build` sukses (29 route, termasuk `/api/v1/*`, `/api/webhooks/sink`, `/app/developer`).
+- `pnpm test` → **98/98** (unit: webhook-sign/encryption 6 + sebelumnya; integration: **api-v1 4, webhook-dispatch 3** + sebelumnya).
+- **Integration webhook:** appointment → delivery `pending`; `deliverDueDeliveries` → `success` 200 + signature valid; endpoint 5xx → **retry** (status pending, attempts+1, responseCode 500).
+- **E2E live:** API key dibuat → `GET /api/v1/services|patients|appointments` **200** (data tenant nyata); **tanpa/`bad` key → 401**; webhook appointment → sink **200** (signature valid); sink dengan signature salah → **401**; `/app/developer` 200; `/openapi.yaml` 200.
+
+### Catatan
+- Signing secret disimpan **terenkripsi AES-GCM** (bukan plaintext); `secretHash` tetap diisi untuk defensif.
+- `api_keys` RLS dimatikan (auth lintas tenant), semua manajemen di-scope `tenant_id` eksplisit (defense-in-depth).
+- Rate limit in-memory per-instance (produksi → Upstash). API key rate limit 120/menit.
+- Retry webhook dijalankan via cron/manual; di produksi Cloudflare Cron memanggil delivery worker.
+
+### Berikutnya
+- **M7 — Hardening & QA:** CSP ketat, review keamanan menyeluruh, audit aksesibilitas & performa, E2E Playwright, regression.

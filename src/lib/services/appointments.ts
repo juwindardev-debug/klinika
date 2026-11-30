@@ -22,6 +22,7 @@ import {
 import { ServiceError } from "./errors";
 import { canTransition, isTerminal, type AppointmentStatus } from "@/lib/domain/appointment-status";
 import { generateSlots, type BusyInterval, type ScheduleWindow } from "@/lib/domain/slots";
+import { enqueueEventTx } from "./webhook-dispatch";
 import {
   buildJakartaInstant,
   dayRangeJakarta,
@@ -289,6 +290,16 @@ export async function createAppointment(
         })
         .onConflictDoNothing();
 
+      // Emit an outgoing webhook event (delivered asynchronously).
+      await enqueueEventTx(tx, tenantId, "appointment.created", {
+        appointmentId: row.id,
+        patientId: input.patientId,
+        doctorId: input.doctorId,
+        serviceId: input.serviceId,
+        startAt: startAt.toISOString(),
+        endAt: endAt.toISOString(),
+      });
+
       return row;
     });
   } catch (err) {
@@ -387,6 +398,12 @@ export async function updateAppointmentStatus(
         updatedAt: new Date(),
       })
       .where(and(eq(appointments.tenantId, tenantId), eq(appointments.id, input.appointmentId)));
+
+    if (input.status === "completed") {
+      await enqueueEventTx(tx, tenantId, "appointment.completed", {
+        appointmentId: input.appointmentId,
+      });
+    }
   });
 }
 

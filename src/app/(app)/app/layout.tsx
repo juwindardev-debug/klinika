@@ -15,6 +15,7 @@ const NAV: { href: string; label: string; perm: Permission }[] = [
   { href: "/app/staff", label: "Staf & Peran", perm: "staff:manage" },
   { href: "/app/billing", label: "Langganan", perm: "billing:manage" },
   { href: "/app/audit", label: "Audit Log", perm: "audit:read" },
+  { href: "/app/developer", label: "Developer", perm: "apikey:manage" },
   { href: "/app/notifications", label: "Notifikasi", perm: "appointment:read" },
 ];
 
