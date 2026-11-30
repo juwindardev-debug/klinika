@@ -260,3 +260,39 @@
 
 ### Berikutnya
 - **M8 â€” Deployment & Showcase:** deploy Cloudflare Workers + Neon + Upstash, konfigurasi env produksi, migrasi+seed, smoke test publik, README final, screenshot, **case study portofolio**.
+
+---
+
+## M8 — Deployment & Showcase ? (selesai, LIVE)
+
+**Tanggal:** 2026.
+
+### Yang dibangun
+- **Deploy produksi** ke **Netlify** (host Next.js: SSR + API + middleware via @netlify/plugin-nextjs) + **Neon Postgres** (US East / Ohio).
+- 
+etlify.toml + runtime plugin; env produksi (7 kunci); migrasi + seed data demo ke Neon.
+- **Situs live:** https://klinika-ibrl.netlify.app (publik).
+- **Screenshot** 10 layar dari situs live (docs/screenshots/) + **case study** (docs/10-case-study.md).
+
+### Insiden & perbaikan selama deploy (nyata)
+1. **Login gagal (MissingCSRF)** di produksi ? middleware ikut jalan di /api/* sehingga cookie CSRF ter-set ganda. **Fix:** middleware hanya untuk halaman; header non-CSP pindah ke 
+ext.config. Login berhasil.
+2. **Build gagal berulang ("didn't build")** ? **Netlify Secrets Scanning** menandai nilai AUTH_URL (URL publik) di README/docs sebagai "secret". **Fix:** SECRETS_SCAN_OMIT_KEYS = "AUTH_URL" di 
+etlify.toml.
+3. **Halaman lambat (~7 detik)** ? fungsi Netlify (US/Ohio) ? DB Neon (Singapura) beda benua. **Fix berlapis:**
+   - Konsolidasi query dashboard **12 ? 2 round-trip** + batch notes (kurangi N+1).
+   - **Pindah Neon ke US East (Ohio)** = region sama dgn fungsi ? latensi hilang.
+   - Hasil: **/app 7.717 ms ? ~0,5–0,8 dtk (~10×)**, appointments 4,3?0,8 dtk, slots API 4,2?0,5 dtk.
+4. **Env DATABASE_URL** perlu diisi di kolom **"Live app"** (bukan "Your computer") pada UI Netlify baru.
+
+### Verifikasi (live)
+- Landing/login/register/booking 200; /app anonim 307; klinik tak dikenal 404; API tanpa key 401; CSP nonce aktif.
+- Login owner + dashboard (data nyata) + **booking publik 201** + duplikat 409 — semua di DB US.
+- **0 known dependency vulnerabilities**; 98 unit+integration + 16 E2E hijau (lokal/CI).
+
+### Catatan
+- Region fungsi Netlify bisa diganti (mis. sin) **hanya di plan Pro** ? tidak dipakai (aturan gratis). Solusi gratis: **colocate DB ke US** (dilakukan).
+- Neon lama (Singapura) boleh dihapus setelah yakin; data sudah dimigrasi & diverifikasi.
+
+### Berikutnya
+- **Proyek #2** (dari roadmap 20 proyek) — mis. BMS Inventory+POS / CRM / Marketplace.
