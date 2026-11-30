@@ -232,3 +232,31 @@
 
 ### Berikutnya
 - **M7 — Hardening & QA:** CSP ketat, review keamanan menyeluruh, audit aksesibilitas & performa, E2E Playwright, regression.
+
+---
+
+## M7 — Hardening & QA ✅ (selesai)
+
+**Tanggal:** 2026.
+
+### Yang dibangun / diperbaiki
+- **Security headers + CSP nonce** di `src/middleware.ts`: CSP per-request (`script-src 'self' 'nonce-…' 'strict-dynamic'`, `object-src 'none'`, `base-uri`, `frame-ancestors 'none'`, `upgrade-insecure-requests`), HSTS (prod), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. Next menandai seluruh script dengan nonce (terverifikasi).
+- **Dependency hardening:** upgrade `drizzle-orm@0.45.4` (CVE SQL-identifier injection), `postcss@8.5.34` (override), `zod@4.6.7` (memory exhaustion). `pnpm audit --prod` → **0 known vulnerabilities**.
+- **Accessibility fixes:** menurunkan token warna semantik (brand/warning/success/info/danger/muted) agar teks di atas tint 10% memenuhi **4.5:1**; axe (WCAG 2.1 AA) → **0 serious/critical** pada login, booking publik, dashboard, appointment.
+- **E2E Playwright** (`tests/e2e`): auth & proteksi route, booking publik end-to-end, billing, API auth (401), **security headers/CSP nonce**, access-control redirect, 404, dan **a11y (axe)**.
+- **CI diperluas:** job `quality` (lint/typecheck/unit+integration/build/audit) + job `e2e` (Postgres service, migrate+seed, Playwright chromium, upload report). `.gitignore` untuk `test-results/playwright-report`.
+- **Dokumentasi QA & Security** lengkap di `docs/08-qa-and-security.md` (mapping OWASP Top 10, temuan & perbaikan, backlog hardening produksi).
+
+### Verifikasi (lulus)
+- `typecheck` 0 · `lint` 0 · `build` sukses.
+- **Unit + integration: 98/98** (20 file).
+- **E2E Playwright: 16/16** (auth 3, booking 1, billing 1, api 3, security 4, a11y 4).
+- `pnpm audit --prod` → **No known vulnerabilities found**.
+- CSP: nonce unik tiap request; script Next bertanda nonce; header lengkap terkirim.
+
+### Catatan / backlog produksi (didokumentasikan)
+- RLS ditegakkan penuh saat app memakai **role non-owner** + `FORCE ROW LEVEL SECURITY` (dev memakai owner → RLS di-bypass; app-layer scoping tetap wajib & teruji).
+- Rate limiter in-memory → Upstash di produksi; webhook egress perlu allowlist (SSRF); tambah `tokenVersion` untuk revoke sesi instan; MFA opsional.
+
+### Berikutnya
+- **M8 — Deployment & Showcase:** deploy Cloudflare Workers + Neon + Upstash, konfigurasi env produksi, migrasi+seed, smoke test publik, README final, screenshot, **case study portofolio**.

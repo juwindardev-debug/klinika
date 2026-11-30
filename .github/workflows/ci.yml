@@ -43,3 +43,52 @@ jobs:
           # Dummy values so build-time env validation passes without real secrets.
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/klinika
           AUTH_SECRET: ci-dummy-secret-not-used-in-prod
+
+      - name: Audit dependencies (high+)
+        run: pnpm audit --prod --audit-level=high
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: klinika
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/klinika
+      AUTH_SECRET: ci-e2e-secret-0123456789abcdef012345
+      AUTH_URL: http://localhost:3000
+      WEBHOOK_SECRET: ci-webhook-secret
+      WEBHOOK_SINK_SECRET: demo-sink-secret-change-me
+      WEBHOOK_ENC_KEY: ci-webhook-enc-key
+      CRON_SECRET: ci-cron-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate & seed
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build
+        run: pnpm build
+      - name: Run E2E
+        run: pnpm test:e2e
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

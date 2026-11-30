@@ -7,10 +7,10 @@
  * See docs/04-design-system.md for the full rationale.
  */
 @theme {
-  /* Brand */
-  --color-brand: oklch(0.52 0.09 190);
+  /* Brand (darkened for WCAG AA text-on-tint contrast) */
+  --color-brand: oklch(0.46 0.10 190);
   --color-brand-foreground: oklch(0.99 0.003 190);
-  --color-accent: oklch(0.68 0.15 35);
+  --color-accent: oklch(0.60 0.16 35);
   --color-accent-foreground: oklch(0.99 0.003 35);
 
   /* Neutral / Surface (light defaults) */
@@ -18,13 +18,13 @@
   --color-surface: oklch(0.97 0.005 190);
   --color-border: oklch(0.90 0.008 190);
   --color-foreground: oklch(0.22 0.015 190);
-  --color-muted: oklch(0.50 0.01 190);
+  --color-muted: oklch(0.46 0.012 190);
 
-  /* Semantic */
-  --color-success: oklch(0.62 0.14 150);
-  --color-info: oklch(0.62 0.12 240);
-  --color-warning: oklch(0.75 0.14 80);
-  --color-danger: oklch(0.60 0.18 25);
+  /* Semantic (darkened so text-on-10%-tint meets 4.5:1) */
+  --color-success: oklch(0.50 0.13 150);
+  --color-info: oklch(0.48 0.13 245);
+  --color-warning: oklch(0.52 0.13 70);
+  --color-danger: oklch(0.53 0.19 25);
 
   /* Radius */
   --radius-sm: 0.5rem;
