@@ -7,6 +7,10 @@ import { AppShell, type NavItem } from "@/components/app/app-shell";
 
 const NAV: { href: string; label: string; perm: Permission }[] = [
   { href: "/app", label: "Dashboard", perm: "analytics:read" },
+  { href: "/app/appointments", label: "Appointment", perm: "appointment:read" },
+  { href: "/app/patients", label: "Pasien", perm: "patient:read" },
+  { href: "/app/services", label: "Layanan", perm: "service:read" },
+  { href: "/app/schedules", label: "Jadwal Dokter", perm: "schedule:read" },
   { href: "/app/staff", label: "Staf & Peran", perm: "staff:manage" },
 ];
 

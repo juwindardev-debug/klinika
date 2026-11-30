@@ -20,17 +20,12 @@ import { hashPassword } from "@/lib/auth/password";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { slugify } from "@/lib/utils/slug";
 import type { InvitableRole } from "@/lib/validators/auth";
+import { ServiceError } from "./errors";
 
 const TRIAL_DAYS = 14;
 const INVITE_TTL_DAYS = 7;
 
-export class ServiceError extends Error {
-  code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+export { ServiceError };
 
 async function uniqueSlug(base: string): Promise<string> {
   let slug = slugify(base);

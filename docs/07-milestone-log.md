@@ -76,3 +76,40 @@
 
 ### Berikutnya
 - **M2 — Operasional Inti:** CRUD layanan, jam praktik dokter, CRUD pasien, **penjadwalan appointment** (kalender, anti-bentrok, status lifecycle).
+
+---
+
+## M2 — Operasional Inti ✅ (selesai)
+
+**Tanggal:** 2026.
+
+### Yang dibangun
+- **Domain murni (testable, tanpa DB):**
+  - `src/lib/domain/appointment-status.ts` — state machine status (booked→confirmed→arrived→in_progress→completed; cancelled/no_show; terminal tanpa transisi keluar).
+  - `src/lib/domain/slots.ts` — `generateSlots()` + `overlaps()` (window-based, durasi layanan, penanda ketersediaan).
+- **Service layer (tenant-scoped via `withTenant`/RLS):**
+  - `catalog.ts` — doctors, **CRUD layanan**, **jam praktik** (doctor_schedules), **hari libur** (doctor_days_off).
+  - `patients.ts` — CRUD pasien, pencarian (nama/telepon/email), **soft delete**, riwayat kunjungan.
+  - `appointments.ts` — list per tanggal, **ketersediaan slot**, **create** (validasi jam praktik + hari libur + anti-bentrok), **status lifecycle**, **reschedule**, **catatan kunjungan**. Anti-double-booking dijaga **dua lapis**: cek overlap aplikasi **dan** constraint `EXCLUDE` Postgres (23P01 → `SLOT_TAKEN`).
+- **Server actions** — `services`, `patients`, `schedules`, `appointments` (Zod-validated, permission-guarded, `revalidatePath`).
+- **API** — `GET /api/appointments/slots` (auth + `appointment:read`, 401/403 untuk anonim/tak berhak).
+- **UI:**
+  - `/app/services` — tabel + tambah + edit (disclosure) + toggle aktif.
+  - `/app/schedules` — jam praktik + hari libur (tambah/hapus).
+  - `/app/patients` + `/app/patients/[id]` — daftar + pencarian + tambah; detail dengan edit & riwayat kunjungan.
+  - `/app/appointments` — navigasi tanggal (prev/hari ini/next), antrean harian, **pemilih slot live** (fetch API), aksi status sesuai state machine, reschedule, catatan kunjungan.
+  - Navigasi sidebar diperluas (Appointment, Pasien, Layanan, Jadwal Dokter).
+
+### Verifikasi (lulus)
+- `pnpm typecheck` → 0 error · `pnpm lint` → 0 error · `pnpm build` → sukses (14 route).
+- `pnpm test` → **51/51** (unit: slots 6, status 6, validators 11, + sebelumnya; integration: appointments 6, tenant-isolation 2).
+- **Integration (DB nyata):** create appointment; **overlap ditolak**; adjacent diizinkan; **di luar jam praktik ditolak**; **state machine** ditegakkan (arrived→completed ditolak, harus via in_progress); **cancel membebaskan slot**.
+- **Smoke live (server `next start`):** `/app/services`, `/app/patients`, `/app/schedules`, `/app/appointments` → 200; slots API → 16 slot (09:00 available); slots API anonim → **401**.
+
+### Catatan / perbaikan selama pengujian
+- Bug ditemukan & diperbaiki: validasi create appointment **belum** menolak waktu di luar jam praktik (hanya cek overlap) → ditambahkan cek `within window` (`OUTSIDE_HOURS`). Ini menegaskan nilai integration test.
+- Bug diperbaiki: `listDoctors` memakai `ANY(${array})` yang gagal serialisasi di postgres-js → diganti `inArray()`.
+- Pembuatan appointment mengandalkan constraint DB sebagai otoritas akhir (aman dari race condition).
+
+### Berikutnya
+- **M3 — Billing:** paket, subscription, invoice mock, simulasi pembayaran + webhook, quota enforcement.
