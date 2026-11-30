@@ -8,7 +8,7 @@ const { auth } = NextAuth(authConfig);
 
 const isDev = process.env.NODE_ENV !== "production";
 
-/** Build a per-request nonce-based Content-Security-Policy. */
+/** Build a per-request nonce-based Content-Security-Policy (for HTML pages). */
 function buildCsp(nonce: string): string {
   const scriptSrc = isDev
     ? `'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval'`
@@ -17,7 +17,6 @@ function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
-    // Tailwind and chart libraries emit inline styles.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
@@ -40,54 +39,40 @@ export default auth((req) => {
 
   const isAuthPage = path === "/login" || path === "/register";
 
-  // --- Authorization / redirects (only for app + auth pages) ---
-  let redirect: NextResponse | null = null;
+  // --- Authorization / redirects ---
+  let response: NextResponse | null = null;
   if (isAuthPage && isLoggedIn) {
-    redirect = NextResponse.redirect(new URL("/app", nextUrl));
+    response = NextResponse.redirect(new URL("/app", nextUrl));
   } else if (path.startsWith("/app")) {
     if (!isLoggedIn) {
       const url = new URL("/login", nextUrl);
       url.searchParams.set("callbackUrl", path);
-      redirect = NextResponse.redirect(url);
+      response = NextResponse.redirect(url);
     } else if (!isStaffRole(session.user.role as Role)) {
-      redirect = NextResponse.redirect(new URL("/login", nextUrl));
+      response = NextResponse.redirect(new URL("/login", nextUrl));
     }
   }
 
-  // --- Per-request nonce + CSP (applied to every HTML route) ---
+  // --- Per-request nonce + CSP (HTML pages only; /api is excluded by matcher) ---
   // Use btoa (not Buffer) so this runs on Node, edge, and Netlify/CF runtimes.
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
 
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-nonce", nonce);
-  // Next.js reads the nonce from this request header to tag its own scripts.
   requestHeaders.set("Content-Security-Policy", csp);
 
-  const response =
-    redirect ?? NextResponse.next({ request: { headers: requestHeaders } });
-
-  response.headers.set("Content-Security-Policy", csp);
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set("X-DNS-Prefetch-Control", "off");
-  response.headers.set(
-    "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=()",
-  );
-  if (!isDev) {
-    response.headers.set(
-      "Strict-Transport-Security",
-      "max-age=63072000; includeSubDomains; preload",
-    );
-  }
-  return response;
+  const out =
+    response ?? NextResponse.next({ request: { headers: requestHeaders } });
+  // Only CSP here; the other security headers are set globally in next.config.ts.
+  out.headers.set("Content-Security-Policy", csp);
+  return out;
 });
 
 export const config = {
-  // Run on all routes except Next internals and static assets.
+  // Run on HTML pages only. Excludes /api (so Auth.js route handlers own their
+  // cookies — avoids duplicate CSRF cookies), Next internals, and static files.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|yaml|woff|woff2)$).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|yaml|woff|woff2)$).*)",
   ],
 };
