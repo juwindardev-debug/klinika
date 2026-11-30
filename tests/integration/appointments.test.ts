@@ -79,6 +79,24 @@ d("appointments service integration", () => {
 
     const pat = await patientsSvc.createPatient(tenantId, { fullName: "Pasien Uji" });
     patientId = pat.id;
+
+    // Give the tenant a valid subscription so quota checks pass.
+    const { eq } = await import("drizzle-orm");
+    let [freePlan] = await db.select().from(schema.plans).where(eq(schema.plans.code, "free")).limit(1);
+    if (!freePlan) {
+      [freePlan] = await db
+        .insert(schema.plans)
+        .values({ code: "free", name: "Free Trial", priceCents: 0, maxStaff: 50, maxAppointmentsMonth: 100000 })
+        .returning();
+    }
+    const now = new Date();
+    await db.insert(schema.subscriptions).values({
+      tenantId,
+      planId: freePlan.id,
+      status: "active",
+      currentPeriodStart: now,
+      currentPeriodEnd: new Date(now.getTime() + 30 * 86400000),
+    });
   });
 
   afterAll(async () => {

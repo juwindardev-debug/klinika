@@ -22,6 +22,13 @@
       "when": 1796006965920,
       "tag": "0002_rls_identity_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796009782274,
+      "tag": "0003_awesome_rictor",
+      "breakpoints": true
     }
   ]
 }

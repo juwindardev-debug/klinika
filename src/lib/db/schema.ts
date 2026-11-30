@@ -365,6 +365,7 @@ export const invoices = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     subscriptionId: uuid("subscription_id").references(() => subscriptions.id),
     number: text("number").notNull(),
+    planCode: text("plan_code"), // plan being purchased (null for ad-hoc invoices)
     amountCents: integer("amount_cents").notNull().default(0),
     status: invoiceStatus("status").notNull().default("open"),
     periodStart: timestamp("period_start", { withTimezone: true }),

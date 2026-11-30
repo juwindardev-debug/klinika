@@ -113,3 +113,33 @@
 
 ### Berikutnya
 - **M3 — Billing:** paket, subscription, invoice mock, simulasi pembayaran + webhook, quota enforcement.
+
+---
+
+## M3 — Billing & Subscription ✅ (selesai)
+
+**Tanggal:** 2026.
+
+### Yang dibangun
+- **Schema:** `invoices.plan_code` (migrasi `0003`) untuk menautkan invoice ke paket; seed diperbarui.
+- **Domain murni:** `src/lib/domain/quota.ts` (`staffQuotaExceeded`, `appointmentQuotaExceeded`, `remaining`, `usageRatio`).
+- **Service billing (`src/lib/services/billing.ts`):** `listPlans`, `getBillingState` (paket + status + usage + invoice), `assertCanAddStaff`, `assertCanCreateAppointment`, `subscribe` (free→langsung; berbayar→invoice `open`), `payInvoiceMock` (buat `payments` + bangun payload + **HMAC signature**), `applyPaymentSucceeded` (webhook: invoice→paid, subscription→active, **idempoten**).
+- **Webhook signing (`src/lib/services/webhook.ts`):** HMAC-SHA256 via Web Crypto (Node & edge).
+- **Mock webhook route:** `POST /api/webhooks/mock` — verifikasi signature, tolak yang tidak valid (401).
+- **Quota enforcement** terpasang di jalur nyata: `inviteStaff` (staf) dan `createAppointment` (appointment/bulan) → error `STAFF_QUOTA` / `APPOINTMENT_QUOTA` dengan pesan upgrade.
+- **Actions & UI:** `changePlanAction`, `payInvoiceAction` (memanggil `payInvoiceMock` lalu mengirim event bertanda tangan ke webhook sendiri → round-trip nyata); halaman `/app/billing` (paket aktif, usage bar, pilih paket, riwayat invoice, tombol "Bayar (mock)") + item navigasi "Langganan".
+
+### Verifikasi (lulus)
+- `typecheck` 0 · `lint` 0 · `build` sukses (16 route, termasuk `/app/billing` & `/api/webhooks/mock`).
+- `pnpm test` → **65/65** (unit: quota 4, webhook 4, + sebelumnya; integration: **billing 6**, appointments 6, tenant-isolation 2).
+- **Integration billing:** state awal free → **quota staf memblokir** pada batas → subscribe Pro membuat invoice `open` → bayar + webhook → **invoice `paid`, subscription `active`/pro** → kuota staf kembali lolos.
+- **Webhook E2E live:** signature valid → `200 {"received":true}` → DB: invoice `paid`, subscription `active`/pro; signature salah → **401**.
+
+### Catatan
+- Provider pembayaran **mock** (tanpa uang nyata), dirancang agar mudah ditukar ke Stripe/Midtrans (domain logic terpisah dari transport).
+- Webhook idempoten (event ganda tidak menggandakan efek).
+- Billing = owner-only (`billing:manage`).
+- `getBillingState` melakukan beberapa query lintas tabel (RLS-scoped); aman karena tiap query di-scope tenant + tabel bisnis ber-RLS.
+
+### Berikutnya
+- **M4 — Dashboard Analitik & Audit Log:** KPI + grafik dari data nyata, audit log + filter.

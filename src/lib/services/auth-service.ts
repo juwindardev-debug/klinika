@@ -135,6 +135,10 @@ export async function inviteStaff(input: {
 }): Promise<{ token: string; expiresAt: Date }> {
   const email = input.email.trim().toLowerCase();
 
+  // Enforce the plan's staff quota before creating an invitation.
+  const { assertCanAddStaff } = await import("./billing");
+  await assertCanAddStaff(input.tenantId);
+
   // If the email already belongs to an active member, reject.
   const [existingUser] = await db
     .select({ id: users.id })

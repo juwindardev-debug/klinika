@@ -344,6 +344,7 @@ async function main() {
         .values({
           tenantId: tenant.id,
           number: `INV-${spec.slug.toUpperCase()}-0001`,
+          planCode: spec.plan.code,
           amountCents: spec.plan.priceCents,
           status: "paid",
           periodStart: addDays(now, -30),
@@ -365,6 +366,7 @@ async function main() {
       await db.insert(invoices).values({
         tenantId: tenant.id,
         number: `INV-${spec.slug.toUpperCase()}-0002`,
+        planCode: spec.plan.code,
         amountCents: spec.plan.priceCents,
         status: "open",
         periodStart: now,

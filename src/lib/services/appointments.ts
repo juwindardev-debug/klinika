@@ -244,6 +244,10 @@ export async function createAppointment(
   input: { patientId: string; doctorId: string; serviceId: string; date: string; time: string },
   createdBy: string,
 ): Promise<{ id: string }> {
+  // Enforce the plan's monthly appointment quota.
+  const { assertCanCreateAppointment } = await import("./billing");
+  await assertCanCreateAppointment(tenantId);
+
   const service = await getServiceDuration(tenantId, input.serviceId);
   if (!service) throw new ServiceError("NOT_FOUND", "Layanan tidak aktif/tidak ditemukan.");
 

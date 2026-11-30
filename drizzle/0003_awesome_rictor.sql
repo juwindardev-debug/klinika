@@ -1,0 +1,1 @@
+ALTER TABLE "invoices" ADD COLUMN "plan_code" text;
