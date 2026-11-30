@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+/*
+ * Klinika Design Tokens
+ * Visual direction: "Calm clinical clarity" — trustworthy, calm, precise, humane.
+ * Tokens use OKLCH for consistent light/dark theming.
+ * See docs/04-design-system.md for the full rationale.
+ */
+@theme {
+  /* Brand */
+  --color-brand: oklch(0.52 0.09 190);
+  --color-brand-foreground: oklch(0.99 0.003 190);
+  --color-accent: oklch(0.68 0.15 35);
+  --color-accent-foreground: oklch(0.99 0.003 35);
+
+  /* Neutral / Surface (light defaults) */
+  --color-background: oklch(0.99 0.003 190);
+  --color-surface: oklch(0.97 0.005 190);
+  --color-border: oklch(0.90 0.008 190);
+  --color-foreground: oklch(0.22 0.015 190);
+  --color-muted: oklch(0.50 0.01 190);
+
+  /* Semantic */
+  --color-success: oklch(0.62 0.14 150);
+  --color-info: oklch(0.62 0.12 240);
+  --color-warning: oklch(0.75 0.14 80);
+  --color-danger: oklch(0.60 0.18 25);
+
+  /* Radius */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  /* Fonts (wired to next/font in layout) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-background: oklch(0.17 0.01 190);
+    --color-surface: oklch(0.21 0.012 190);
+    --color-border: oklch(0.30 0.012 190);
+    --color-foreground: oklch(0.95 0.005 190);
+    --color-muted: oklch(0.70 0.01 190);
+    --color-brand: oklch(0.72 0.10 190);
+    --color-brand-foreground: oklch(0.18 0.02 190);
+  }
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Tabular numerals for data/KPI contexts */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
