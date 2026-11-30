@@ -55,7 +55,8 @@ export default auth((req) => {
   }
 
   // --- Per-request nonce + CSP (applied to every HTML route) ---
-  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  // Use btoa (not Buffer) so this runs on Node, edge, and Netlify/CF runtimes.
+  const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
 
   const requestHeaders = new Headers(req.headers);

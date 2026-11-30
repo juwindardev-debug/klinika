@@ -9,6 +9,11 @@
 
 **Public REST API** documented in [`public/openapi.yaml`](./public/openapi.yaml). Manage API keys & webhooks under **Developer** in the app.
 
+## Deploy (free)
+Step-by-step beginner guide: **[`docs/09-deploy-guide.md`](./docs/09-deploy-guide.md)**.
+Stack: **Netlify** (hosts Next.js, SSR + API + middleware) + **Neon** (PostgreSQL), both free.
+Config already included: `netlify.toml` + `@netlify/plugin-nextjs`. Set env vars (`DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`, `WEBHOOK_*`, `CRON_SECRET`), then run `pnpm db:migrate && pnpm db:seed` against the Neon database.
+
 ---
 
 ## Tech stack

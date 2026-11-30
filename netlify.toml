@@ -1,0 +1,15 @@
+# Netlify deployment configuration for Klinika (Next.js).
+# The Next.js Runtime (plugin) adapts SSR/ISR, middleware and Route Handlers
+# automatically — no code changes needed.
+
+[build]
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Ensure pnpm is used (Netlify detects pnpm-lock.yaml, this is a safety net).
+  PNPM_VERSION = "9"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

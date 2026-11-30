@@ -1,6 +1,11 @@
 # Klinika — Free-Tier Deployment Strategy
 
-> **Status:** DRAFT untuk review. Angka mengacu dokumentasi resmi (diverifikasi saat riset).
+> **Status:** ✅ **Jalur yang DIPILIH untuk portofolio: Netlify (host Next.js) + Neon (Postgres).**
+> Lihat panduan langkah-demi-langkah untuk pemula: **`docs/09-deploy-guide.md`**.
+> Dokumen ini tetap menyimpan analisis lengkap opsi & alternatif (Cloudflare/Upstash, dsb.)
+> sebagai referensi. Netlify dipilih karena menjalankan Next.js (SSR/API/middleware) **tanpa ubah kode**,
+> gratis, dan paling mudah bagi pengguna baru.
+>
 > **Prinsip:** benar-benar gratis, **diizinkan untuk komersial**, tidak mengorbankan keamanan/kualitas.
 
 ---

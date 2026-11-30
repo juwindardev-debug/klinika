@@ -37,6 +37,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3.2.0",
+    "@netlify/plugin-nextjs": "^5.16.9",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.0.0",
     "@testing-library/jest-dom": "6.9.1",
